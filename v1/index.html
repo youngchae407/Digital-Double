@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Double — AI Tarot Story</title>
+    <!-- Google Fonts for Mystical Serif and Sci-Fi Monospace -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <canvas id="stars"></canvas>
+
+    <!-- Depth Slider Widget (Horizontal Pill Bar) -->
+    <div id="depth-control-widget" class="hidden">
+        <div class="dc-left-section">
+            <span class="dc-title">성찰의 깊이 (Spiritual Depth)</span>
+            <span class="dc-level-label" id="dc-level-text">보통의 성찰</span>
+        </div>
+        <div class="dc-right-section">
+            <input type="range" id="depth-slider" min="1" max="3" value="2" step="1">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                <span class="dc-info" id="dc-info-text">균형 잡힌 성찰. 적절한 해석과 묘사를 제공합니다.</span>
+                <span class="dc-warning">※ 깊을수록 로딩이 길어집니다.</span>
+            </div>
+        </div>
+        <!-- Focus score from ritual -->
+        <div id="ritual-score-display" class="hidden" style="border-top: 1px dashed rgba(201,168,76,0.2); padding-top: 12px; text-align: center;">
+            <span style="font-size: 0.7rem; color: var(--gold-dim); letter-spacing: 0.1em; font-family: 'Share Tech Mono', monospace; display: block; margin-bottom: 4px;">의식 집중도</span>
+            <span id="ritual-score-val" style="font-size: 1.4rem; font-weight: 700; color: var(--gold-bright); text-shadow: 0 0 10px rgba(255,223,140,0.3); font-family: 'Share Tech Mono', monospace;">—</span>
+            <span style="font-size: 0.8rem; color: var(--gold-dim); font-family: 'Share Tech Mono', monospace;"> %</span>
+        </div>
+    </div>
+
+    <!-- 0. Title Screen -->
+    <div id="title-screen">
+        <div style="display: flex; flex-direction: column; align-items: center; margin: auto 0; text-align: center; max-width: 90%;">
+            <h1 style="color:var(--gold); font-weight:300; letter-spacing:0.3em; text-align:center; line-height: 1.5; margin-bottom:50px;">
+                DIGITAL DOUBLE<br>
+                <span style="font-size:0.9rem; color:#8a8a9a; letter-spacing: 0.4em; font-family:'Share Tech Mono', monospace;">AI TAROT SIMULATOR</span>
+            </h1>
+            <button id="play-btn">운명의 문 열기</button>
+        </div>
+        
+        <!-- Collection Button -->
+        <button id="collection-open-btn" style="position: absolute; bottom: 30px; right: 30px; padding: 10px 20px; font-size: 0.8rem; background: rgba(0,0,0,0.5); border: 1px solid rgba(201,168,76,0.3); color: var(--gold-dim); letter-spacing: 0.15em; cursor: pointer; transition: all 0.3s ease;">운명의 기록</button>
+    </div>
+
+    <!-- Collection Modal -->
+    <div id="collection-modal" class="hidden">
+        <div class="collection-content">
+            <h2 style="color: var(--gold-bright); letter-spacing: 0.3em; margin-bottom: 30px; font-weight: normal; text-align: center;">해금된 엔딩 도감</h2>
+            <div id="collection-list"></div>
+            <button id="collection-close-btn" style="margin-top: 30px; align-self: center;">닫기</button>
+        </div>
+    </div>
+
+    <!-- Ending Detail Popup Modal -->
+    <div id="ending-detail-modal" class="hidden">
+        <div class="ending-detail-backdrop" id="ending-detail-backdrop"></div>
+        <div class="ending-detail-popup">
+            <button class="ending-detail-close" id="ending-detail-close">✕</button>
+            <div class="ending-detail-header">
+                <div class="ending-detail-label">ENDING</div>
+                <h2 class="ending-detail-title" id="ending-detail-title"></h2>
+                <div class="ending-detail-divider"></div>
+            </div>
+            <div class="ending-detail-body">
+                <div class="ending-detail-narration" id="ending-detail-narration"></div>
+                <div class="ending-detail-reason-wrap" id="ending-detail-reason-wrap">
+                    <div class="ending-detail-reason-label">도출 근거</div>
+                    <div class="ending-detail-reason" id="ending-detail-reason"></div>
+                </div>
+                <div class="ending-detail-cards-section" id="ending-detail-cards-section">
+                    <div class="ending-detail-cards-label">당시 뽑은 카드</div>
+                    <div class="ending-detail-cards-list" id="ending-detail-cards-list"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 1. Monologue -->
+    <div id="monologue-overlay">
+        <div style="display: flex; flex-direction: column; align-items: center; margin: auto 0; text-align: center; max-width: 90%;">
+            <div id="monologue-text"></div>
+            <button id="start-btn" class="hidden">내담자 맞이하기</button>
+        </div>
+    </div>
+
+    <!-- 1.5 Ritual Overlay (v2 iframe, shown between monologue and client) -->
+    <div id="ritual-overlay" class="hidden" style="position:fixed;inset:0;z-index:350;background:#030306;opacity:0;transition:opacity 0.8s ease;">
+        <iframe
+            id="ritual-frame"
+            src="../v2/index.html"
+            style="width:100%;height:100%;border:none;display:block;"
+            allow="autoplay"
+        ></iframe>
+    </div>
+
+    <!-- Cutscene Overlay during Client Loading -->
+    <div id="cutscene-overlay" class="hidden">
+        <div class="cutscene-content">
+            <img id="cutscene-img" src="" alt="Cutscene">
+            <div id="cutscene-text"></div>
+        </div>
+    </div>
+
+    <!-- Client Intro Overlay (center screen, post-cutscene) -->
+    <div id="client-intro-overlay" class="hidden">
+        <div class="client-intro-content">
+            <div id="ci-name-center" class="ci-center-name"></div>
+            <div id="ci-meta-center" class="ci-center-meta"></div>
+            <div class="ci-center-divider"></div>
+            <div id="ci-bg-center" class="ci-center-text"></div>
+            <div id="ci-dilemma-center" class="ci-center-dilemma"></div>
+            <button id="ci-proceed-btn" class="hidden" style="margin-top: 44px; letter-spacing: 0.12em;">카드를 펼쳐보겠습니다</button>
+        </div>
+    </div>
+
+    <!-- Q&A Overlay: tarot reader questions → client responses -->
+    <!-- 2. Q&A Chat Interface -->
+    <div id="qa-overlay" class="hidden">
+        <div class="qa-content qa-chat-layout">
+            <div class="qa-chat-header">
+                <div class="qa-eyebrow">내담자와의 대화</div>
+                <div id="qa-client-name-label" class="qa-client-name-label"></div>
+                <p class="qa-hint">내담자에게 직접 물어보세요 (최대 5회, 최소 1회 후 카드 뽑기 가능)</p>
+            </div>
+            <div id="qa-chat-messages" class="qa-chat-messages"></div>
+            <div id="qa-thinking" class="qa-thinking hidden">
+                <span class="pulse-text">내담자가 생각하는 중...</span>
+            </div>
+            <div class="qa-chat-input-row">
+                <textarea id="qa-chat-input" class="qa-chat-input" placeholder="질문을 입력하세요..." rows="2" maxlength="200"></textarea>
+                <button id="qa-chat-send-btn" class="qa-chat-send-btn">전송</button>
+            </div>
+            <div class="qa-chat-footer">
+                <span id="qa-chat-count" class="qa-chat-count">0 / 5</span>
+                <button id="qa-proceed-btn" class="qa-proceed-btn hidden">카드 뽑기 →</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- 3. Cards & 4. Reading -->
+    <div id="right-area">
+        <div id="center-message">카드를 뽑아주세요</div>
+        <div id="card-scene"></div>
+        <div id="card-info-panel"></div>
+    </div>
+
+    <!-- Reading Panel (Moved out of right-area to cover left-panel properly) -->
+    <div id="reading-panel">
+        <div id="loading" class="hidden">카드를 읽는 중...</div>
+        <div id="reading-wrapper" style="max-width: 760px; width: 100%; display: flex; flex-direction: column; justify-content: center; margin: 0 auto; min-height: 100vh; padding: 80px 0;">
+            <div id="reading-content"></div>
+            <button id="next-client-btn" class="hidden" style="margin-top: 30px;">다음 운명 마주하기</button>
+        </div>
+    </div>
+
+    <!-- Ending Generation Loading Overlay -->
+    <div id="ending-loading-overlay" class="hidden" style="position: fixed; inset: 0; background: #030306; z-index: 500; display: flex; align-items: center; justify-content: center; flex-direction: column; opacity: 0; transition: opacity 1s ease;">
+        <div style="text-align: center; color: var(--gold-bright);">
+            <div class="pulse-text" style="font-size: 1.2rem; margin-bottom: 20px; letter-spacing: 0.2em;">운명의 궤적을 엮는 중...</div>
+            <div style="font-size: 0.9rem; color: var(--gold-dim); font-family: 'Share Tech Mono', monospace; letter-spacing: 0.1em;">SYNTHESIZING DESTINY</div>
+        </div>
+    </div>
+
+    <!-- End Screen (Multi-ending) -->
+    <div id="end-screen">
+        <div style="display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 800px; margin: 0 auto; padding: 80px 20px 80px;">
+            <div id="ending-subtitle" style="color: var(--gold-dim); font-family: 'Share Tech Mono', monospace; font-size: 0.9rem; letter-spacing: 0.3em; margin-bottom: 10px; opacity: 0; transition: opacity 2s ease;">ENDING</div>
+            <h1 id="ending-title" style="color:var(--gold-bright); font-size: 3rem; margin-bottom: 40px; font-weight:normal; letter-spacing:0.3em; text-shadow: 0 0 20px rgba(201,168,76,0.5); opacity: 0; transition: opacity 2s ease;"></h1>
+            
+            <div id="ending-narration" style="color:#e2e2ec; font-size:1.1rem; line-height:2.2; margin-bottom: 40px; text-align: left; word-break: keep-all; width: 100%;"></div>
+            
+            <div id="ending-reason" style="color:var(--gold-dim); font-size: 0.85rem; line-height: 1.6; margin-bottom: 50px; padding: 15px 25px; border: 1px solid rgba(201,168,76,0.2); background: rgba(0,0,0,0.3); border-radius: 4px; opacity: 0; transition: opacity 1s ease; width: 100%; text-align: left;"></div>
+            
+            <button id="restart-btn" class="hidden" onclick="location.reload()" style="letter-spacing: 0.15em;">새로운 밤 맞이하기</button>
+        </div>
+    </div>
+
+    <script src="js/data.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/cards.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
